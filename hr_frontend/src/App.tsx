@@ -1,38 +1,34 @@
 import { Component, Suspense, lazy, type ReactNode } from "react";
 import {
   BrowserRouter,
+  Link,
   Navigate,
   Route,
   Routes,
   useLocation,
 } from "react-router-dom";
-import AppShell from "./components/AppShell";
-import { Button, EmptyState } from "./components/ui";
-import { HrProvider, useHr } from "./store/HrContext";
+import { WorkforceProvider } from "./modules/workforce/context";
+import WorkforceShell from "./modules/workforce/WorkforceShell";
+import Registry from "./modules/workforce/Registry";
+import "./modules/workforce/workforce.css";
 
-const DashboardPage = lazy(() => import("./modules/hr/pages/DashboardPage"));
-const CoursesPage = lazy(() => import("./modules/hr/pages/CoursesPage"));
-const CourseDetailPage = lazy(
-  () => import("./modules/hr/pages/CourseDetailPage"),
-);
-const CourseEditorPage = lazy(
-  () => import("./modules/hr/pages/CourseEditorPage"),
-);
-const MyLearningPage = lazy(() => import("./modules/hr/pages/MyLearningPage"));
-const ProgramsPage = lazy(() => import("./modules/hr/pages/ProgramsPage"));
-const EmployeesPage = lazy(() => import("./modules/hr/pages/EmployeesPage"));
-const AssignmentsPage = lazy(
-  () => import("./modules/hr/pages/AssignmentsPage"),
-);
-const TestsPage = lazy(() => import("./modules/hr/pages/TestsPage"));
-const TestEditorPage = lazy(() => import("./modules/hr/pages/TestEditorPage"));
-const TestPlayerPage = lazy(() => import("./modules/hr/pages/TestPlayerPage"));
-const ResultsPage = lazy(() => import("./modules/hr/pages/ResultsPage"));
-const LibraryPage = lazy(() => import("./modules/hr/pages/LibraryPage"));
-const NotificationsPage = lazy(
-  () => import("./modules/hr/pages/NotificationsPage"),
-);
-const SettingsPage = lazy(() => import("./modules/hr/pages/SettingsPage"));
+const AuditorCard = lazy(() => import("./modules/workforce/AuditorCard"));
+const Selection = lazy(() => import("./modules/workforce/Selection"));
+const Reports = lazy(() => import("./modules/workforce/Reports"));
+const CaseCard = lazy(() => import("./modules/workforce/CaseCard"));
+// Vite removes the legacy import and its asset graph entirely in the default build.
+const LearningApp =
+  import.meta.env.VITE_ENABLE_LEARNING === "true"
+    ? lazy(() => import("./LearningApp"))
+    : null;
+
+function Pending() {
+  return (
+    <p role="status" className="wf-empty">
+      Открываем раздел…
+    </p>
+  );
+}
 
 class PageBoundary extends Component<
   { children: ReactNode },
@@ -43,194 +39,63 @@ class PageBoundary extends Component<
     return { failed: true };
   }
   render() {
-    return this.state.failed ? (
-      <EmptyState
-        title="Не удалось открыть раздел"
-        description="Обновите страницу. Сохранённые данные обучения останутся в этом браузере."
-        action={
-          <Button onClick={() => window.location.reload()}>
-            Обновить страницу
-          </Button>
-        }
-      />
-    ) : (
-      this.props.children
+    if (!this.state.failed) return this.props.children;
+    return (
+      <section className="wf-panel wf-empty" role="alert">
+        <h2>Не удалось открыть страницу</h2>
+        <p>Перейдите в реестр или обновите страницу.</p>
+        <Link to="/workforce" className="wf-link">
+          Реестр аудиторов
+        </Link>
+      </section>
     );
   }
 }
 
-function HrOnly({ children }: { children: ReactNode }) {
-  const { role } = useHr();
-  return role === "hr" ? children : <Navigate to="/my-learning" replace />;
-}
-
 function Workspace() {
-  const {
-    state,
-    role,
-    employeeId,
-    setRole,
-    setEmployeeId,
-    storageError,
-    markNotificationRead,
-  } = useHr();
-  const location = useLocation();
-  const employee = state.employees.find((item) => item.id === employeeId);
-  const notifications = state.notifications.filter((item) =>
-    role === "hr"
-      ? item.audience === "hr" || item.audience === "all"
-      : (item.audience === "all" || item.audience !== "hr") &&
-        (!item.employeeId || item.employeeId === employeeId),
-  );
+  const { pathname } = useLocation();
   return (
-    <AppShell
-      role={role}
-      onRoleChange={setRole}
-      employeeName={
-        role === "hr"
-          ? "Жукенов Каримжан Амангельдыевич"
-          : employee?.name || "Сотрудник"
-      }
-      employeeId={employeeId}
-      employees={state.employees.filter((item) => item.status === "active")}
-      onEmployeeChange={setEmployeeId}
-      notifications={notifications}
-      onNotificationRead={markNotificationRead}
-      notificationsCount={notifications.filter((item) => !item.read).length}
-    >
-      {storageError && (
-        <div role="alert" className="alert alert-error">
-          {storageError}
-        </div>
-      )}
-      <PageBoundary key={location.pathname}>
-        <Suspense
-          fallback={
-            <section className="panel loading-state" role="status">
-              Загрузка раздела…
-            </section>
-          }
-        >
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <Navigate
-                  to={role === "hr" ? "/dashboard" : "/my-learning"}
-                  replace
-                />
-              }
-            />
-            <Route
-              path="/dashboard"
-              element={
-                <HrOnly>
-                  <DashboardPage />
-                </HrOnly>
-              }
-            />
-            <Route path="/courses" element={<CoursesPage />} />
-            <Route
-              path="/courses/new"
-              element={
-                <HrOnly>
-                  <CourseEditorPage />
-                </HrOnly>
-              }
-            />
-            <Route
-              path="/courses/:id/edit"
-              element={
-                <HrOnly>
-                  <CourseEditorPage />
-                </HrOnly>
-              }
-            />
-            <Route path="/courses/:id" element={<CourseDetailPage />} />
-            <Route path="/my-learning" element={<MyLearningPage />} />
-            <Route path="/programs" element={<ProgramsPage />} />
-            <Route
-              path="/employees"
-              element={
-                <HrOnly>
-                  <EmployeesPage />
-                </HrOnly>
-              }
-            />
-            <Route
-              path="/employees/:id"
-              element={
-                <HrOnly>
-                  <EmployeesPage />
-                </HrOnly>
-              }
-            />
-            <Route
-              path="/assignments"
-              element={
-                <HrOnly>
-                  <AssignmentsPage />
-                </HrOnly>
-              }
-            />
-            <Route
-              path="/tests"
-              element={
-                <HrOnly>
-                  <TestsPage />
-                </HrOnly>
-              }
-            />
-            <Route
-              path="/tests/new"
-              element={
-                <HrOnly>
-                  <TestEditorPage />
-                </HrOnly>
-              }
-            />
-            <Route
-              path="/tests/:id/edit"
-              element={
-                <HrOnly>
-                  <TestEditorPage />
-                </HrOnly>
-              }
-            />
-            <Route path="/tests/:id/take" element={<TestPlayerPage />} />
-            <Route path="/results" element={<ResultsPage />} />
-            <Route path="/library" element={<LibraryPage />} />
-            <Route path="/notifications" element={<NotificationsPage />} />
-            <Route
-              path="/settings"
-              element={
-                <HrOnly>
-                  <SettingsPage />
-                </HrOnly>
-              }
-            />
-            <Route
-              path="*"
-              element={
-                <EmptyState
-                  title="Раздел не найден"
-                  description="Выберите нужный раздел в меню слева."
-                />
-              }
-            />
-          </Routes>
-        </Suspense>
-      </PageBoundary>
-    </AppShell>
+    <WorkforceProvider>
+      <WorkforceShell learningEnabled={Boolean(LearningApp)}>
+        <PageBoundary key={pathname}>
+          <Suspense fallback={<Pending />}>
+            <Routes>
+              <Route path="/workforce" element={<Registry />} />
+              <Route path="/workforce/selection" element={<Selection />} />
+              <Route path="/workforce/reports" element={<Reports />} />
+              <Route path="/workforce/auditors/:id" element={<AuditorCard />} />
+              <Route path="/workforce/cases/:id" element={<CaseCard />} />
+              <Route
+                path="/workforce/*"
+                element={
+                  <section className="wf-panel wf-empty">
+                    <h2>Раздел не найден</h2>
+                    <Link className="wf-link" to="/workforce">
+                      Вернуться в реестр
+                    </Link>
+                  </section>
+                }
+              />
+              <Route path="*" element={<Navigate replace to="/workforce" />} />
+            </Routes>
+          </Suspense>
+        </PageBoundary>
+      </WorkforceShell>
+    </WorkforceProvider>
   );
 }
 
 export default function App() {
+  if (LearningApp && /^\/learning(?:\/|$)/.test(window.location.pathname)) {
+    return (
+      <Suspense fallback={<Pending />}>
+        <LearningApp basename="/learning" />
+      </Suspense>
+    );
+  }
   return (
     <BrowserRouter>
-      <HrProvider>
-        <Workspace />
-      </HrProvider>
+      <Workspace />
     </BrowserRouter>
   );
 }

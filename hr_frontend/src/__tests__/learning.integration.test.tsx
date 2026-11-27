@@ -20,7 +20,7 @@ import MyLearningPage from "../modules/hr/pages/MyLearningPage";
 import TestPlayerPage from "../modules/hr/pages/TestPlayerPage";
 import ResultsPage from "../modules/hr/pages/ResultsPage";
 import TestEditorPage from "../modules/hr/pages/TestEditorPage";
-import App from "../App";
+import App from "../LearningApp";
 
 const choice: Question = {
   id: "knowledge",
