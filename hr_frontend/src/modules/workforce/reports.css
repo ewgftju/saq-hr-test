@@ -38,8 +38,8 @@
   font-size: 13px;
 }
 .wf-report-error {
-  color: #a33d38;
-  background: #fceceb;
+  color: var(--wf-red);
+  background: var(--wf-red-soft);
 }
 .wf-report-no-cases {
   color: var(--wf-ink);
@@ -156,7 +156,7 @@ button.wf-report-stat:focus-visible {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-decoration: underline;
-  text-decoration-color: #a2c7dc;
+  text-decoration-color: var(--wf-line);
   text-underline-offset: 3px;
 }
 .wf-report-number:hover {

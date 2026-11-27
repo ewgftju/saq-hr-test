@@ -144,6 +144,39 @@ afterEach(() => {
 });
 
 describe("Кадровая служба SAQ", () => {
+  it("сохраняет выбор оформления и ширины меню при следующем посещении", async () => {
+    const user = userEvent.setup();
+    const firstVisit = open("/workforce");
+    await user.click(screen.getByRole("button", { name: "Развернуть меню" }));
+    const profile = screen.getByLabelText("Меню профиля кадровой службы");
+    await user.click(profile);
+    await user.click(screen.getByRole("button", { name: "Тёмная" }));
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(profile);
+    expect(profile.closest("details")?.open).toBe(false);
+    firstVisit.unmount();
+
+    open("/workforce/reports");
+    await screen.findByRole("heading", { name: "Отчёт об участии" });
+    expect(
+      screen
+        .getByRole("button", { name: "Свернуть меню" })
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
+    await user.click(screen.getByLabelText("Меню профиля кадровой службы"));
+    expect(
+      screen
+        .getByRole("button", { name: "Тёмная" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Светлая" }));
+    expect(
+      screen
+        .getByRole("button", { name: "Светлая" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
   it("открывает реестр по старым закладкам и оставляет прежний сеанс, обучение и резервную копию без изменений", async () => {
     const lms = createSeedState();
     lms.courses[0].title = "Сохранённый ранее курс";

@@ -1,0 +1,165 @@
+.wf-appearance {
+  --wf-page: #f4f5f7;
+  --wf-surface: #fff;
+  --wf-sidebar: #fff;
+  --wf-subtle-surface: #fafafa;
+  --wf-soft: #edf1f6;
+  --wf-text: #1a2230;
+  --wf-muted: #5e6878;
+  --wf-line: #d9dee5;
+  --wf-line-light: #e8ebef;
+  --wf-blue: #022945;
+  --wf-ink: #011d33;
+  --wf-on-brand: #fff;
+  --wf-mark-bg: rgb(255 255 255 / 15%);
+  --wf-accent: #1c60ff;
+  --wf-warm: #8a5a24;
+  --wf-warm-soft: #f8efe4;
+  --wf-indigo: #465c83;
+  --wf-indigo-soft: #eef0f8;
+  --wf-green: #286343;
+  --wf-green-soft: #e7f4ec;
+  --wf-red: #943a35;
+  --wf-red-soft: #fceceb;
+  --wf-shadow: 0 2px 16px rgb(2 41 69 / 6%);
+  --wf-floating-shadow: 0 8px 30px rgb(2 41 69 / 16%);
+  --wf-display: Montserrat, "Segoe UI", Arial, sans-serif;
+  min-height: 100vh;
+  font-family: Inter, Arial, sans-serif;
+  font-synthesis: none;
+  color: var(--wf-text);
+  background: var(--wf-page);
+  color-scheme: light;
+}
+
+/* Print always uses the light palette, independently of the screen preference. */
+@media screen {
+  .wf-appearance[data-theme="dark"] {
+    --wf-page: #111315;
+    --wf-sidebar: #17191c;
+    --wf-surface: #1d2024;
+    --wf-subtle-surface: #24272c;
+    --wf-soft: #292d32;
+    --wf-text: #e8eaed;
+    --wf-muted: #a3a8b0;
+    --wf-line: #3a3f46;
+    --wf-line-light: #2c3036;
+    --wf-blue: #d5a46d;
+    --wf-ink: #e2b985;
+    --wf-on-brand: #17191c;
+    --wf-mark-bg: rgb(17 19 21 / 12%);
+    --wf-accent: #3794ff;
+    --wf-warm: #e2bb8c;
+    --wf-warm-soft: #33291f;
+    --wf-indigo: #becbee;
+    --wf-indigo-soft: #2c3344;
+    --wf-green: #a3d5b2;
+    --wf-green-soft: #22352b;
+    --wf-red: #f0b0aa;
+    --wf-red-soft: #3d292b;
+    --wf-shadow: 0 2px 12px rgb(0 0 0 / 32%);
+    --wf-floating-shadow: 0 8px 30px rgb(0 0 0 / 50%);
+    color-scheme: dark;
+  }
+  .wf-appearance[data-theme="dark"] .wf-brand img {
+    filter: brightness(0) invert(1);
+  }
+}
+
+.wf-profile {
+  position: relative;
+}
+.wf-profile summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  list-style: none;
+}
+.wf-profile summary::-webkit-details-marker {
+  display: none;
+}
+.wf-profile summary:hover,
+.wf-profile[open] summary {
+  background: var(--wf-soft);
+}
+.wf-profile-text {
+  display: grid;
+  text-align: right;
+}
+.wf-profile-text strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.wf-profile-text small {
+  font-size: 11px;
+  color: var(--wf-muted);
+}
+.wf-profile[open] .wf-profile-chevron {
+  transform: rotate(180deg);
+}
+.wf-profile-popover {
+  position: absolute;
+  top: calc(100% + 9px);
+  right: 0;
+  width: min(270px, calc(100vw - 24px));
+  padding: 14px;
+  background: var(--wf-surface);
+  border: 1px solid var(--wf-line);
+  border-radius: 8px;
+  box-shadow: var(--wf-floating-shadow);
+  color: var(--wf-text);
+}
+.wf-profile-popover fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.wf-profile-popover legend {
+  padding: 0;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.wf-profile-popover fieldset > div {
+  display: flex;
+  gap: 4px;
+}
+.wf-profile-popover button,
+.wf-profile-popover a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  border: 1px solid var(--wf-line);
+  border-radius: 6px;
+  background: var(--wf-surface);
+  color: var(--wf-text);
+  font: inherit;
+  font-size: 13px;
+}
+.wf-profile-popover button {
+  flex: 1;
+}
+.wf-profile-popover button[aria-pressed="true"] {
+  background: var(--wf-blue);
+  border-color: var(--wf-blue);
+  color: var(--wf-on-brand);
+}
+.wf-profile-popover a {
+  margin-top: 12px;
+  text-decoration: none;
+  border-color: transparent;
+}
+.wf-profile-popover a:hover {
+  background: var(--wf-soft);
+}
+@media (max-width: 620px) {
+  .wf-profile-text,
+  .wf-profile-chevron {
+    display: none;
+  }
+}

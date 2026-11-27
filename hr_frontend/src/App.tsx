@@ -9,6 +9,7 @@ import {
 } from "react-router-dom";
 import { WorkforceProvider } from "./modules/workforce/context";
 import WorkforceShell from "./modules/workforce/WorkforceShell";
+import { WorkforceAppearance } from "./modules/workforce/appearance";
 import Registry from "./modules/workforce/Registry";
 import "./modules/workforce/workforce.css";
 
@@ -95,7 +96,9 @@ export default function App() {
   }
   return (
     <BrowserRouter>
-      <Workspace />
+      <WorkforceAppearance>
+        <Workspace />
+      </WorkforceAppearance>
     </BrowserRouter>
   );
 }

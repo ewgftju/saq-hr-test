@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PropsWithChildren } from "react";
+import { useEffect, useState, type PropsWithChildren } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   BookOpen,
@@ -8,22 +8,32 @@ import {
   ChevronLeft,
   ChevronRight,
   House,
-  Menu,
   Users,
-  X,
 } from "lucide-react";
 import saqMark from "../../assets/saq-mark.svg";
 import { formatDay } from "./domain";
 import { useWorkforce } from "./context";
+import ProfileMenu from "./ProfileMenu";
 
 const menu = [
-  { to: "/workforce", label: "Занятость аудиторов", Icon: Users },
+  {
+    to: "/workforce",
+    label: "Занятость аудиторов",
+    short: "Занятость",
+    Icon: Users,
+  },
   {
     to: "/workforce/selection",
     label: "Подбор на период",
+    short: "Подбор",
     Icon: CalendarRange,
   },
-  { to: "/workforce/reports", label: "Отчёт об участии", Icon: ChartColumn },
+  {
+    to: "/workforce/reports",
+    label: "Отчёт об участии",
+    short: "Отчёт",
+    Icon: ChartColumn,
+  },
 ];
 function titleFor(path: string) {
   if (path.startsWith("/workforce/auditors/")) return "Карточка аудитора";
@@ -39,51 +49,15 @@ export default function WorkforceShell({
   const title = titleFor(pathname);
   const [expanded, setExpanded] = useState(() => {
     try {
-      return localStorage.getItem("saq.sidebar.expanded.v1") !== "false";
+      return localStorage.getItem("saq.sidebar.expanded.v1") === "true";
     } catch {
-      return true;
+      return false;
     }
   });
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const mobileButton = useRef<HTMLButtonElement>(null);
-  const sidebar = useRef<HTMLElement>(null);
   useEffect(() => {
     document.title = title + " · Кадры SAQ";
     window.scrollTo?.({ top: 0, behavior: "instant" });
   }, [title, pathname]);
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const previous = document.activeElement;
-    sidebar.current
-      ?.querySelector<HTMLElement>("button.wf-mobile-close")
-      ?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMobileOpen(false);
-        mobileButton.current?.focus();
-      }
-      if (event.key !== "Tab") return;
-      const items = Array.from(
-        sidebar.current?.querySelectorAll<HTMLElement>(
-          "a[href],button:not(:disabled)",
-        ) ?? [],
-      ).filter((el) => el.getClientRects().length);
-      if (!items.length) return;
-      if (event.shiftKey && document.activeElement === items[0]) {
-        event.preventDefault();
-        items.at(-1)?.focus();
-      }
-      if (!event.shiftKey && document.activeElement === items.at(-1)) {
-        event.preventDefault();
-        items[0].focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      if (previous instanceof HTMLElement) previous.focus();
-    };
-  }, [mobileOpen]);
   function toggle() {
     setExpanded(!expanded);
     try {
@@ -97,30 +71,11 @@ export default function WorkforceShell({
       ? !["/workforce/selection", "/workforce/reports"].includes(pathname)
       : pathname === to;
   return (
-    <div
-      className={
-        "wf-shell" +
-        (expanded ? "" : " wf-rail") +
-        (mobileOpen ? " wf-drawer-open" : "")
-      }
-    >
+    <div className={expanded ? "wf-shell" : "wf-shell wf-rail"}>
       <a className="wf-skip" href="#wf-main">
         Перейти к содержимому
       </a>
-      {mobileOpen && (
-        <button
-          className="wf-backdrop"
-          type="button"
-          aria-label="Закрыть навигацию"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-      <aside
-        className="wf-sidebar"
-        id="wf-nav"
-        ref={sidebar}
-        aria-label="Меню модуля"
-      >
+      <aside className="wf-sidebar" id="wf-nav" aria-label="Меню модуля">
         <div className="wf-brand-row">
           <a
             href="https://smartaudit.kz/"
@@ -143,14 +98,6 @@ export default function WorkforceShell({
           >
             {expanded ? <ChevronLeft /> : <ChevronRight />}
           </button>
-          <button
-            type="button"
-            className="wf-mobile-close"
-            aria-label="Закрыть меню"
-            onClick={() => setMobileOpen(false)}
-          >
-            <X />
-          </button>
         </div>
         <nav className="wf-nav" aria-label="Кадры">
           <p className="wf-caption">Модули системы</p>
@@ -160,7 +107,6 @@ export default function WorkforceShell({
               to="/workforce"
               aria-label="Кадры"
               title="Кадры"
-              onClick={() => setMobileOpen(false)}
             >
               <strong aria-hidden="true">
                 <ContactRound size={19} />
@@ -168,21 +114,26 @@ export default function WorkforceShell({
               <span>Кадры</span>
             </Link>
             <div className="wf-nav-items">
-              {menu.map(({ to, label, Icon }) => (
+              {menu.map(({ to, label, short, Icon }) => (
                 <Link
                   key={to}
                   to={to}
                   aria-label={label}
                   title={label}
+                  data-short={short}
                   aria-current={current(to) ? "page" : undefined}
-                  onClick={() => setMobileOpen(false)}
                 >
                   <Icon aria-hidden="true" size={20} />
                   <span>{label}</span>
                 </Link>
               ))}
               {learningEnabled && (
-                <a href="/learning/" aria-label="Обучение" title="Обучение">
+                <a
+                  href="/learning/"
+                  aria-label="Обучение"
+                  title="Обучение"
+                  data-short="Обучение"
+                >
                   <BookOpen size={20} />
                   <span>Обучение</span>
                 </a>
@@ -202,17 +153,6 @@ export default function WorkforceShell({
         </div>
       </aside>
       <header className="wf-topbar">
-        <button
-          ref={mobileButton}
-          type="button"
-          className="wf-mobile-menu"
-          aria-expanded={mobileOpen}
-          aria-controls="wf-nav"
-          aria-label="Открыть меню"
-          onClick={() => setMobileOpen(true)}
-        >
-          <Menu />
-        </button>
         <div className="wf-top-title">
           <span>Smart Audit Qazaqstan</span>
           <strong>Кадры</strong>
@@ -220,11 +160,7 @@ export default function WorkforceShell({
         </div>
         <div className="wf-account">
           <span className="wf-lang">RU</span>
-          <div>
-            <strong>Кадровая служба</strong>
-            <small>Рабочее место</small>
-          </div>
-          <b aria-hidden="true">КС</b>
+          <ProfileMenu />
         </div>
       </header>
       <main id="wf-main" tabIndex={-1} className="wf-content">
