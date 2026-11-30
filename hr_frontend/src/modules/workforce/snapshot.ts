@@ -3,6 +3,9 @@ import type {
   Auditor,
   CaseRecord,
   Duty,
+  PersonnelEducation,
+  PersonnelProfile,
+  PersonnelSnapshot,
   WorkforceData,
 } from "./contracts";
 
@@ -83,6 +86,87 @@ function reference(value: unknown, known: Set<string>, path: string) {
   return key;
 }
 
+function personnelLabel(value: unknown, path: string): string {
+  return string(value, path).normalize("NFC").trim().replace(/\s+/gu, " ");
+}
+
+/** Retain the source spelling without splitting a group by case or whitespace. */
+function groupLabel(
+  value: unknown,
+  path: string,
+  vocabulary: Map<string, string>,
+) {
+  const label = personnelLabel(value, path);
+  const key = label.toLocaleLowerCase("ru");
+  const known = vocabulary.get(key);
+  if (known !== undefined) return known;
+  vocabulary.set(key, label);
+  return label;
+}
+
+function readEducation(
+  value: unknown,
+  path: string,
+  fields: Map<string, string>,
+) {
+  const seen = new Set<string>();
+  const education = rows(
+    value,
+    path,
+    (item, at): PersonnelEducation => ({
+      field: groupLabel(item.field, `${at}.field`, fields),
+      ...(item.specialty !== undefined && {
+        specialty: personnelLabel(item.specialty, `${at}.specialty`),
+      }),
+      ...(item.level !== undefined && {
+        level: personnelLabel(item.level, `${at}.level`),
+      }),
+    }),
+  );
+  // Identical projections convey the same fact; different degrees remain distinct.
+  return education.filter(({ field, specialty, level }) => {
+    const key = JSON.stringify([field, specialty, level]).toLocaleLowerCase(
+      "ru",
+    );
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function readPersonnel(
+  value: unknown,
+  snapshotDay: string,
+  auditorIds: Set<string>,
+): PersonnelSnapshot {
+  const path = "data.personnel";
+  const block = row(value, path);
+  const asOf = day(block.asOf, `${path}.asOf`);
+  if (asOf > snapshotDay)
+    invalid(`${path}.asOf`, "кадровые сведения датированы позже снимка SAQ");
+  const profiled = new Set<string>();
+  const regions = new Map<string, string>();
+  const fields = new Map<string, string>();
+  const profiles = rows(
+    block.profiles,
+    `${path}.profiles`,
+    (v, p): PersonnelProfile => {
+      const auditorId = reference(v.auditorId, auditorIds, `${p}.auditorId`);
+      unique(auditorId, profiled, `${p}.auditorId`);
+      return {
+        auditorId,
+        ...(v.region !== undefined && {
+          region: groupLabel(v.region, `${p}.region`, regions),
+        }),
+        ...(v.education !== undefined && {
+          education: readEducation(v.education, `${p}.education`, fields),
+        }),
+      };
+    },
+  );
+  return { asOf, profiles };
+}
+
 /** Reads only the v1 projection fields. A broken link invalidates the whole snapshot. */
 export function parseSnapshot(raw: unknown): {
   asOf: string;
@@ -96,12 +180,16 @@ export function parseSnapshot(raw: unknown): {
   const caseIds = new Set<string>();
   const approvalIds = new Set<string>();
 
-  const auditors = rows(data.auditors, "data.auditors", (v, p): Auditor => ({
-    id: unique(v.id, auditorIds, `${p}.id`),
-    name: string(v.name, `${p}.name`),
-    unit: string(v.unit, `${p}.unit`),
-    position: string(v.position, `${p}.position`),
-  }));
+  const auditors = rows(
+    data.auditors,
+    "data.auditors",
+    (v, p): Auditor => ({
+      id: unique(v.id, auditorIds, `${p}.id`),
+      name: string(v.name, `${p}.name`),
+      unit: string(v.unit, `${p}.unit`),
+      position: string(v.position, `${p}.position`),
+    }),
+  );
 
   const cases = rows(data.cases, "data.cases", (v, p): CaseRecord => {
     const caseId = unique(v.id, caseIds, `${p}.id`);
@@ -177,5 +265,12 @@ export function parseSnapshot(raw: unknown): {
       status: choice(v.status, ["pending", "done"], `${p}.status`),
     }),
   );
-  return { asOf, data: { auditors, cases, approvals } };
+  const personnel =
+    data.personnel === undefined
+      ? undefined
+      : readPersonnel(data.personnel, asOf, auditorIds);
+  return {
+    asOf,
+    data: { auditors, cases, approvals, ...(personnel && { personnel }) },
+  };
 }

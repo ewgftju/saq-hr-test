@@ -755,6 +755,9 @@ button.wf-link {
     font-size: 10px;
     line-height: 13px;
   }
+  .wf-nav-items:has(> a:nth-child(5)) a {
+    width: clamp(48px, 14vw, 64px);
+  }
   .wf-nav-items a:focus-visible {
     outline-offset: -2px;
   }

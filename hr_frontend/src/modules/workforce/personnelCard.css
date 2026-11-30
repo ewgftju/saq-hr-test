@@ -1,0 +1,42 @@
+.wf-personnel-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wf-personnel-card h2 svg {
+  color: var(--wf-blue);
+}
+.wf-personnel-card .wf-pa-profile-facts {
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 3fr);
+  gap: 16px;
+}
+.wf-pa-profile-facts ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px 28px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wf-pa-profile-facts li {
+  display: grid;
+  gap: 2px;
+}
+.wf-pa-profile-facts li strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.wf-pa-profile-facts li span {
+  color: var(--wf-muted);
+  font-size: 13px;
+}
+.wf-pa-profile-missing {
+  padding: 0 18px 16px;
+  color: var(--wf-muted);
+  font-size: 13px;
+}
+@media (max-width: 580px) {
+  .wf-personnel-card .wf-pa-profile-facts {
+    grid-template-columns: 1fr;
+  }
+}

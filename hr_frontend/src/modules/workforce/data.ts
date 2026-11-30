@@ -5,6 +5,9 @@ import type {
   Duty,
   DutyRole,
   ModuleId,
+  PersonnelEducation,
+  PersonnelProfile,
+  PersonnelSnapshot,
   WorkforceData,
 } from "./contracts";
 import { offsetDay, validRange } from "./domain";
@@ -69,10 +72,85 @@ const risks = "Внутренний аудит управления рискам
 const check = "Проверка профконтроля";
 const auditorId = (n: number) => `aud-${String(n).padStart(2, "0")}`;
 
-/** Materialise a reproducible, independently editable training snapshot at a given civil date. */
+/** Fictional personnel projection. Region describes the employee, not the case or object. */
+function demoPersonnel(asOf: string): PersonnelSnapshot {
+  const central = "Центральный аппарат";
+  const karaganda = "Карагандинская область";
+  const abai = "Область Абай";
+  const finance = "Финансы и учёт";
+  const engineering = "Инженерное дело";
+  const government = "Государственное управление";
+  const law = "Право";
+  const technology = "Информационные технологии";
+  const degree = (
+    field: string,
+    specialty: string,
+    level = "Бакалавриат",
+  ): PersonnelEducation => ({ field, specialty, level });
+  function profile(
+    n: number,
+    region: string | undefined,
+    ...education: PersonnelEducation[]
+  ): PersonnelProfile {
+    return {
+      auditorId: auditorId(n),
+      ...(region && { region }),
+      ...(education.length > 0 && { education }),
+    };
+  }
+  return {
+    asOf: asOf.slice(0, 7) + "-01",
+    profiles: [
+      profile(
+        1,
+        central,
+        degree(finance, "Учёт и аудит"),
+        degree(
+          government,
+          "Государственное и местное управление",
+          "Магистратура",
+        ),
+      ),
+      profile(2, central, degree(finance, "Финансы")),
+      profile(3, karaganda, degree(engineering, "Транспортное строительство")),
+      profile(4, karaganda, degree(finance, "Учёт и аудит", "Магистратура")),
+      profile(
+        5,
+        central,
+        degree(law, "Юриспруденция"),
+        degree(law, "Публичное право", "Магистратура"),
+      ),
+      profile(6, central, degree(finance, "Финансы", "Магистратура")),
+      profile(7, abai, degree(engineering, "Инженерные системы и сети")),
+      profile(8, abai, degree(law, "Юриспруденция")),
+      profile(
+        9,
+        central,
+        degree(
+          government,
+          "Государственное и местное управление",
+          "Магистратура",
+        ),
+      ),
+      profile(10, central, degree(technology, "Информационные системы")),
+      profile(11, central, degree(finance, "Учёт и аудит")),
+      profile(
+        12,
+        central,
+        degree(technology, "Информационная безопасность", "Магистратура"),
+      ),
+      profile(13, central, degree(finance, "Финансы")),
+      profile(14, undefined, degree(law, "Юриспруденция")),
+      profile(15, central),
+      // No HR profile was supplied for auditor 16; the SAQ roster still includes them.
+    ],
+  };
+}
+
+/** Materialise a reproducible, independently editable demo snapshot at a given civil date. */
 export function createDemo(asOf: string): WorkforceData {
   if (!validRange({ from: asOf, to: asOf }))
-    throw new RangeError("Некорректная дата учебного снимка");
+    throw new RangeError("Некорректная дата демонстрационного снимка");
   const day = (offset: number) => offsetDay(asOf, offset);
   const auditors: Auditor[] = staff.map(([name, unit, position], i) => ({
     id: auditorId(i + 1),
@@ -549,6 +627,7 @@ export function createDemo(asOf: string): WorkforceData {
   return {
     auditors,
     cases,
+    personnel: demoPersonnel(asOf),
     approvals: [
       approval(1, "evga-101", 16, "Согласовать программу аудита", 2),
       approval(2, "sva-201", 16, "Согласовать промежуточные выводы", 4),

@@ -5,9 +5,10 @@ import {
   roleLabels,
   stateLabels,
   type CaseState,
+  type Duty,
 } from "./contracts";
 import { useWorkforce } from "./context";
-import { formatDay } from "./domain";
+import { actuallyParticipated, formatDay, isCurrentDuty } from "./domain";
 
 const stateTone: Record<CaseState, string> = {
   active: "blue",
@@ -18,8 +19,8 @@ const stateTone: Record<CaseState, string> = {
 };
 export default function CaseCard() {
   const { id } = useParams();
-  const { data } = useWorkforce();
-  const { state } = useLocation();
+  const { data, asOf } = useWorkforce();
+  const { state, pathname, search } = useLocation();
   const record = data.cases.find((c) => c.id === id);
   const from =
     typeof state?.from === "string" &&
@@ -49,6 +50,11 @@ export default function CaseCard() {
       <Link
         to={"/workforce/auditors/" + encodeURIComponent(entry.id)}
         className="wf-link"
+        state={{
+          from: pathname + search,
+          fromLabel: "К карточке дела",
+          fromState: state,
+        }}
       >
         {entry.name}
       </Link>
@@ -57,6 +63,8 @@ export default function CaseCard() {
     );
   };
   const approvals = data.approvals.filter((a) => a.caseId === record.id);
+  const teamCount = (test: (duty: Duty) => boolean) =>
+    new Set(record.duties.filter(test).map((duty) => duty.auditorId)).size;
   return (
     <>
       {back}
@@ -109,7 +117,21 @@ export default function CaseCard() {
       </section>
       <section className="wf-panel">
         <div className="wf-panel-head">
-          <h2>Состав и ответственность</h2>
+          <div>
+            <h2>Состав и ответственность</h2>
+            <p>
+              Все назначения по делу, включая разные роли одного человека.
+              {record.status === "active" &&
+                " Сейчас задействовано: " +
+                  teamCount((duty) => isCurrentDuty({ record, duty }, asOf)) +
+                  "."}
+              {record.status === "closed" &&
+                record.closedOn &&
+                " Участвовали к завершению: " +
+                  teamCount((duty) => actuallyParticipated({ record, duty })) +
+                  "."}
+            </p>
+          </div>
         </div>
         {!record.duties.length ? (
           <p className="wf-empty">Участники не указаны.</p>

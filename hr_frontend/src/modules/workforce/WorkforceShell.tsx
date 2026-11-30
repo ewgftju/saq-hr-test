@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   House,
+  ChartNoAxesCombined,
   Users,
 } from "lucide-react";
 import saqMark from "../../assets/saq-mark.svg";
@@ -21,6 +22,12 @@ const menu = [
     label: "Занятость аудиторов",
     short: "Занятость",
     Icon: Users,
+  },
+  {
+    to: "/workforce/analytics",
+    label: "Кадровая аналитика",
+    short: "Аналитика",
+    Icon: ChartNoAxesCombined,
   },
   {
     to: "/workforce/selection",
@@ -67,9 +74,8 @@ export default function WorkforceShell({
     }
   }
   const current = (to: string) =>
-    to === "/workforce"
-      ? !["/workforce/selection", "/workforce/reports"].includes(pathname)
-      : pathname === to;
+    pathname === to ||
+    (to === "/workforce" && /^\/workforce\/(auditors|cases)\//.test(pathname));
   return (
     <div className={expanded ? "wf-shell" : "wf-shell wf-rail"}>
       <a className="wf-skip" href="#wf-main">

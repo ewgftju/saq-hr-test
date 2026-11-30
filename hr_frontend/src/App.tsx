@@ -16,6 +16,9 @@ import "./modules/workforce/workforce.css";
 const AuditorCard = lazy(() => import("./modules/workforce/AuditorCard"));
 const Selection = lazy(() => import("./modules/workforce/Selection"));
 const Reports = lazy(() => import("./modules/workforce/Reports"));
+const PersonnelAnalytics = lazy(
+  () => import("./modules/workforce/PersonnelAnalyticsPage"),
+);
 const CaseCard = lazy(() => import("./modules/workforce/CaseCard"));
 // Vite removes the legacy import and its asset graph entirely in the default build.
 const LearningApp =
@@ -64,6 +67,10 @@ function Workspace() {
               <Route path="/workforce" element={<Registry />} />
               <Route path="/workforce/selection" element={<Selection />} />
               <Route path="/workforce/reports" element={<Reports />} />
+              <Route
+                path="/workforce/analytics"
+                element={<PersonnelAnalytics />}
+              />
               <Route path="/workforce/auditors/:id" element={<AuditorCard />} />
               <Route path="/workforce/cases/:id" element={<CaseCard />} />
               <Route

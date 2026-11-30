@@ -100,7 +100,17 @@ function byStart(a: DutyRow, b: DutyRow): number {
   );
 }
 
-/** Active duties only; neither a missed case deadline nor an approval closes or creates a duty. */
+/** The caller supplies a validated snapshot date. A missed case deadline does not close an open assignment. */
+export function isCurrentDuty(
+  { record, duty }: DutyRow,
+  asOf: string,
+): boolean {
+  const { from } = assignmentSpan(record, duty);
+  return (
+    record.status === "active" && from <= asOf && (!duty.to || duty.to >= asOf)
+  );
+}
+
 export function currentDuties(
   data: WorkforceData,
   id: string,
@@ -108,14 +118,7 @@ export function currentDuties(
 ): DutyRow[] {
   if (!isDay(asOf)) return [];
   return personRows(data, id)
-    .filter(({ record, duty }) => {
-      const { from } = assignmentSpan(record, duty);
-      return (
-        record.status === "active" &&
-        from <= asOf &&
-        (!duty.to || duty.to >= asOf)
-      );
-    })
+    .filter((row) => isCurrentDuty(row, asOf))
     .sort(byStart);
 }
 
@@ -138,7 +141,7 @@ export function upcomingDuties(
     .sort(byStart);
 }
 
-function actuallyParticipated({ record, duty }: DutyRow): boolean {
+export function actuallyParticipated({ record, duty }: DutyRow): boolean {
   if (record.status !== "closed" || !record.closedOn || !isDay(record.closedOn))
     return false;
   const { from } = assignmentSpan(record, duty);

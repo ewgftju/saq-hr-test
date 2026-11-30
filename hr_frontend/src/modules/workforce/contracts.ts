@@ -2,13 +2,33 @@
 export type ModuleId = "evga" | "sva" | "pc";
 export type DutyRole = "lead" | "member" | "object";
 export type CaseState =
-  "active" | "planned" | "paused" | "closed" | "cancelled";
+  | "active"
+  | "planned"
+  | "paused"
+  | "closed"
+  | "cancelled";
 export type Metric = "audits" | "led" | "objects" | "checks";
 export interface Auditor {
   id: string;
   name: string;
   unit: string;
   position: string;
+}
+/** Only educational attributes needed for the workforce analysis. */
+export interface PersonnelEducation {
+  field: string;
+  specialty?: string;
+  level?: string;
+}
+export interface PersonnelProfile {
+  auditorId: string;
+  /** Territory of the employee's service, including the central office. */
+  region?: string;
+  education?: PersonnelEducation[];
+}
+export interface PersonnelSnapshot {
+  asOf: string;
+  profiles: PersonnelProfile[];
 }
 export interface Duty {
   auditorId: string;
@@ -43,6 +63,7 @@ export interface WorkforceData {
   auditors: Auditor[];
   cases: CaseRecord[];
   approvals: Approval[];
+  personnel?: PersonnelSnapshot;
 }
 export interface DateRange {
   from: string;

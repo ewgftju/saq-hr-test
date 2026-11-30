@@ -8,6 +8,7 @@ import { ArrowLeft, CalendarRange } from "lucide-react";
 import type { CaseState, DutyRow } from "./contracts";
 import { stateLabels } from "./contracts";
 import { useWorkforce } from "./context";
+import PersonnelCard from "./PersonnelCard";
 import {
   currentDuties,
   formatDay,
@@ -74,8 +75,8 @@ function CaseSection({
           )}
           {period === "undated" && (
             <p>
-              Дела закрыты, но фактическая дата не указана. Они не входят в отчёт
-              за период.
+              Дела закрыты, но фактическая дата не указана. Они не входят в
+              отчёт за период.
             </p>
           )}
         </div>
@@ -175,7 +176,7 @@ const navigation: { value: CardView; label: string }[] = [
 
 export default function AuditorCard() {
   const { id } = useParams<{ id: string }>();
-  const { data, asOf } = useWorkforce();
+  const { data, asOf, demo } = useWorkforce();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const auditor = data.auditors.find((person) => person.id === id);
@@ -274,6 +275,11 @@ export default function AuditorCard() {
           </Link>
         </div>
       </header>
+      <PersonnelCard
+        auditorId={auditor.id}
+        personnel={data.personnel}
+        demo={demo}
+      />
       <nav className="wf-rg-tabs wf-rg-card-tabs" aria-label="Разделы карточки">
         {navigation.map(({ value, label }) => (
           <button
