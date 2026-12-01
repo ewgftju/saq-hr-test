@@ -1,6 +1,6 @@
 import { useId, useMemo, type ReactNode } from "react";
 import { ChevronDown, FileText, UsersRound } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { moduleLabels, roleLabels } from "./contracts";
 import { formatDay } from "./domain";
 import type { analyzePersonnel, PersonnelFilters } from "./personnelAnalytics";
@@ -158,7 +158,12 @@ function TeamDetails({
   returnTo: string;
 }) {
   const { record, people } = team;
-  const back = { from: returnTo, fromLabel: "Кадровая аналитика" };
+  const { state } = useLocation();
+  const back = {
+    from: returnTo,
+    fromLabel: "Кадровая аналитика",
+    fromState: state,
+  };
   return (
     <details className="wf-pbd-team">
       <summary>

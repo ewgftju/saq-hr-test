@@ -4,7 +4,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { ArrowLeft, CalendarRange } from "lucide-react";
+import { ArrowLeft, CalendarRange, ChartColumn } from "lucide-react";
 import type { CaseState, DutyRow } from "./contracts";
 import { stateLabels } from "./contracts";
 import { useWorkforce } from "./context";
@@ -269,6 +269,21 @@ export default function AuditorCard() {
           </p>
         </div>
         <div className="wf-heading-actions">
+          <Link
+            className="wf-btn"
+            to={
+              "/workforce/analytics?" +
+              new URLSearchParams({
+                view: "experience",
+                lens: "people",
+                expPerson: auditor.id,
+                expFocus: auditor.id,
+              })
+            }
+          >
+            <ChartColumn size={16} aria-hidden="true" />
+            Опыт за период
+          </Link>
           <Link className="wf-btn" to="/workforce/selection">
             <CalendarRange size={16} aria-hidden="true" />
             Подбор на период

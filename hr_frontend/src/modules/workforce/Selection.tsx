@@ -1,8 +1,6 @@
-import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { Download, Info, X } from "lucide-react";
-import { exportCsv } from "../../utils/csv";
+import { ChartNoAxesCombined, ChevronDown, Info, X } from "lucide-react";
 import { moduleLabels, roleLabels } from "./contracts";
 import type {
   Auditor,
@@ -164,85 +162,175 @@ function Assignments({ duties, asOf }: { duties: DutyRow[]; asOf: string }) {
   );
 }
 
+function AuditList({ audits, led }: Pick<Candidate, "audits" | "led">) {
+  const leadIds = new Set(led.map(({ record }) => caseKey(record)));
+  return (
+    <ul className="wf-sel-evidence">
+      {audits.map(({ record }) => (
+        <li key={caseKey(record)}>
+          <SourceLink to={casePath(record.id)}>
+            {record.number} · {record.title}
+          </SourceLink>
+          <span className="wf-sel-caption">
+            {moduleLabels[record.module]} · {record.kind} · Завершено{" "}
+            {formatDay(record.closedOn!)}
+          </span>
+          {leadIds.has(caseKey(record)) && (
+            <span className="wf-sel-caption">Руководитель группы</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Experience({ audits, led }: Pick<Candidate, "audits" | "led">) {
   if (!audits.length)
     return <span className="wf-subtle">Нет завершённых аудитов</span>;
-  const leadIds = new Set(led.map(({ record }) => caseKey(record)));
   return (
     <details className="wf-sel-details">
       <summary>
         Аудитов: {audits.length}{" "}
         <span className="wf-sel-led">· Руководил: {led.length}</span>
       </summary>
-      <ul className="wf-sel-evidence">
-        {audits.map(({ record }) => (
-          <li key={caseKey(record)}>
-            <SourceLink to={casePath(record.id)}>
-              {record.number} · {record.title}
-            </SourceLink>
-            <span className="wf-sel-caption">
-              {record.kind} · {formatDay(record.closedOn!)}
-            </span>
-            {leadIds.has(caseKey(record)) && (
-              <span className="wf-sel-caption">Руководитель группы</span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <AuditList audits={audits} led={led} />
     </details>
   );
 }
 
-function download(rows: Candidate[], criteria: Criteria, asOf: string) {
-  exportCsv(
-    `SAQ-подбор_${criteria.from}_${criteria.to}.csv`,
-    [
-      "Сотрудник",
-      "Подразделение",
-      "Должность",
-      "Период с",
-      "Период по",
-      "Данные на",
-      "Вид аудита в фильтре",
-      "Требуется опыт руководства",
-      "Завершённых аудитов",
-      "Из них руководил",
-      "Дела, подтверждающие опыт",
-      "Пересекающиеся назначения в SAQ",
-    ],
-    rows.map(({ person, audits, led, duties }) => [
-      person.name,
-      person.unit,
-      person.position,
-      criteria.from,
-      criteria.to,
-      asOf,
-      criteria.kind || "Любой",
-      criteria.led ? "Да" : "Нет",
-      audits.length,
-      led.length,
-      audits
-        .map(
-          ({ record }) =>
-            `${moduleLabels[record.module]} · ${record.number} · ${record.kind} · ${formatDay(record.closedOn!)}`,
-        )
-        .join("; "),
-      duties.length
-        ? duties
-            .map((row) =>
-              [
-                moduleLabels[row.record.module],
-                row.record.number,
-                row.record.title,
-                dutyText(row, asOf),
-                ...(overdueOpen(row.record, row.duty, asOf)
-                  ? ["окончание участия требует уточнения"]
-                  : []),
-              ].join(" · "),
-            )
-            .join("; ")
-        : "Нет назначений в SAQ на период; фактическую доступность уточните отдельно",
-    ]),
+function Comparison({
+  chosen,
+  asOf,
+  openId,
+  onOpen,
+  onRemove,
+}: {
+  chosen: Candidate[];
+  asOf: string;
+  openId: string | null;
+  onOpen: (id: string | null) => void;
+  onRemove: (id: string) => void;
+}) {
+  const distinctAudits = new Set(
+    chosen.flatMap(({ audits }) => audits.map(({ record }) => caseKey(record))),
+  );
+  return (
+    <>
+      <dl className="wf-sel-totals" aria-label="Итоги сравнения">
+        <div>
+          <dt>Завершённых аудитов без повторов</dt>
+          <dd>{distinctAudits.size}</dd>
+        </div>
+        <div>
+          <dt>Аудиторов с опытом руководства</dt>
+          <dd>{chosen.filter((row) => row.led.length).length}</dd>
+        </div>
+        <div>
+          <dt>Аудиторов с пересечениями в периоде</dt>
+          <dd>{chosen.filter((row) => row.duties.length).length}</dd>
+        </div>
+      </dl>
+      <div className="wf-table-wrap">
+        <table
+          className="wf-table wf-sel-comparison"
+          aria-label="Сравнение выбранных аудиторов"
+        >
+          <thead>
+            <tr>
+              <th scope="col">Аудитор</th>
+              <th scope="col">Завершённые аудиты</th>
+              <th scope="col">Из них руководил</th>
+              <th scope="col">Дела в периоде</th>
+              <th scope="col">
+                <span className="wf-sel-sr">Действия</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {chosen.map(({ person, audits, led, duties }) => {
+              const groups = groupDuties(duties);
+              const expanded = openId === person.id;
+              const detailId = "wf-sel-proof-" + encodeURIComponent(person.id);
+              return (
+                <Fragment key={person.id}>
+                  <tr className="wf-sel-comparison-row">
+                    <th scope="row">
+                      <SourceLink person to={auditorPath(person.id)}>
+                        {person.name}
+                      </SourceLink>
+                      <span className="wf-sel-caption">{person.unit}</span>
+                    </th>
+                    <td data-label="Завершённые аудиты">{audits.length}</td>
+                    <td data-label="Из них руководил">{led.length}</td>
+                    <td data-label="Дела в периоде">{groups.length}</td>
+                    <td className="wf-sel-actions">
+                      <button
+                        type="button"
+                        className="wf-link wf-sel-proof-toggle"
+                        aria-label={`Дела: ${person.name}`}
+                        aria-expanded={expanded}
+                        aria-controls={expanded ? detailId : undefined}
+                        onClick={() => onOpen(expanded ? null : person.id)}
+                      >
+                        Дела <ChevronDown size={14} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="wf-sel-remove"
+                        aria-label={`Исключить из подборки: ${person.name}`}
+                        title="Исключить из сравнения"
+                        onClick={() => onRemove(person.id)}
+                      >
+                        <X size={15} aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                  {expanded && (
+                    <tr className="wf-sel-proof-row">
+                      <td colSpan={5}>
+                        <div
+                          className="wf-sel-proofs"
+                          id={detailId}
+                          role="region"
+                          aria-label={`Дела сотрудника: ${person.name}`}
+                        >
+                          <div>
+                            <h3>Завершённые аудиты</h3>
+                            {audits.length ? (
+                              <AuditList audits={audits} led={led} />
+                            ) : (
+                              <p className="wf-subtle">
+                                В выбранном срезе завершённых аудитов нет.
+                              </p>
+                            )}
+                          </div>
+                          <div>
+                            <h3>Назначения в выбранном периоде</h3>
+                            {groups.length ? (
+                              groups.map((group) => (
+                                <Conflict
+                                  key={caseKey(group[0].record)}
+                                  rows={group}
+                                  asOf={asOf}
+                                />
+                              ))
+                            ) : (
+                              <p className="wf-subtle">
+                                Нет назначений в SAQ на период.
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
@@ -300,19 +388,28 @@ export default function Selection() {
   );
   const chosen = rows.filter((row) => ids.has(row.person.id));
   const chosenIds = chosen.map((row) => row.person.id);
+  const openId: string | null = chosenIds.includes(saved?.openId)
+    ? saved.openId
+    : null;
   const everything = rows.length > 0 && rows.length === chosen.length;
 
   function navigateDraft(
     next: URLSearchParams,
     nextIds: string[],
     nextScope = scope,
+    nextOpenId = openId,
   ) {
     setParams(next, {
       replace: true,
       preventScrollReset: true,
       state: {
         ...location.state,
-        wfSelection: { scope: nextScope, ids: nextIds },
+        wfSelection: {
+          scope: nextScope,
+          ids: nextIds,
+          openId:
+            nextOpenId && nextIds.includes(nextOpenId) ? nextOpenId : null,
+        },
       },
     });
   }
@@ -353,8 +450,12 @@ export default function Selection() {
           <h1>Подбор на период</h1>
           <p>
             Сравните назначения и опыт аудиторов перед формированием группы.
+            Отметки не создают назначений.
           </p>
         </div>
+        <Link to="/workforce/analytics?view=experience" className="wf-btn">
+          <ChartNoAxesCombined size={16} aria-hidden="true" /> Анализ опыта
+        </Link>
       </header>
 
       <section className="wf-panel" aria-labelledby="wf-sel-filters">
@@ -471,25 +572,40 @@ export default function Selection() {
             Кандидаты
             {valid && <span className="wf-sel-count">{rows.length}</span>}
           </h2>
-          <div
-            className="wf-sel-toggle"
-            role="group"
-            aria-label="Показывать кандидатов"
-          >
-            <button
-              type="button"
-              aria-pressed={!criteria.all}
-              onClick={() => change({ show: null })}
+          <div className="wf-sel-results-actions">
+            {chosen.length > 0 && (
+              <button
+                type="button"
+                className="wf-link"
+                onClick={() => {
+                  const heading = document.getElementById("wf-sel-shortlist");
+                  heading?.focus({ preventScroll: true });
+                  heading?.scrollIntoView?.({ block: "start" });
+                }}
+              >
+                Сравнить выбранных: {chosen.length}
+              </button>
+            )}
+            <div
+              className="wf-sel-toggle"
+              role="group"
+              aria-label="Показывать кандидатов"
             >
-              Без пересечений
-            </button>
-            <button
-              type="button"
-              aria-pressed={criteria.all}
-              onClick={() => change({ show: "all" })}
-            >
-              Показать всех
-            </button>
+              <button
+                type="button"
+                aria-pressed={!criteria.all}
+                onClick={() => change({ show: null })}
+              >
+                Без пересечений
+              </button>
+              <button
+                type="button"
+                aria-pressed={criteria.all}
+                onClick={() => change({ show: "all" })}
+              >
+                Показать всех
+              </button>
+            </div>
           </div>
         </div>
         <p className="wf-sel-info">
@@ -574,8 +690,8 @@ export default function Selection() {
       >
         <div className="wf-panel-head">
           <div>
-            <h2 id="wf-sel-shortlist">
-              Рабочая подборка{" "}
+            <h2 id="wf-sel-shortlist" tabIndex={-1}>
+              Сравнение аудиторов{" "}
               <span
                 className="wf-sel-count"
                 aria-live="polite"
@@ -585,36 +701,37 @@ export default function Selection() {
                 {chosen.length}
               </span>
             </h2>
-            <p className="wf-subtle">
-              Отметьте кандидатов для выгрузки. Подборка не создаёт назначений.
-            </p>
+            {chosen.length > 0 && (
+              <p className="wf-subtle">
+                Назначения: {formatDay(from)} – {formatDay(to)}. Опыт: аудиты,
+                завершённые по {formatDay(cutoff)} включительно
+                {criteria.kind && ` по виду «${criteria.kind}»`}. Откройте
+                «Дела», чтобы проверить цифры.
+              </p>
+            )}
           </div>
-          <button
-            type="button"
-            className="wf-btn wf-primary"
-            disabled={!chosen.length}
-            onClick={() => download(chosen, criteria, asOf)}
-          >
-            <Download size={16} aria-hidden="true" /> Скачать CSV
-          </button>
+          {chosen.length > 0 && (
+            <button type="button" className="wf-btn" onClick={() => pick([])}>
+              Снять все отметки
+            </button>
+          )}
         </div>
-        {chosen.length > 0 && (
-          <ul aria-label="Выбранные аудиторы" className="wf-sel-picked">
-            {chosen.map(({ person }) => (
-              <li key={person.id}>
-                {person.name}
-                <button
-                  type="button"
-                  aria-label={`Исключить из подборки: ${person.name}`}
-                  onClick={() =>
-                    pick(chosenIds.filter((id) => id !== person.id))
-                  }
-                >
-                  <X size={14} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
+        {chosen.length ? (
+          <Comparison
+            chosen={chosen}
+            asOf={asOf}
+            openId={openId}
+            onOpen={(id) => navigateDraft(params, chosenIds, scope, id)}
+            onRemove={(id) =>
+              pick(chosenIds.filter((current) => current !== id))
+            }
+          />
+        ) : (
+          <p className="wf-sel-notice">
+            {valid
+              ? "Отметьте кандидатов в таблице выше, чтобы сравнить их опыт и назначения на выбранные даты."
+              : "Укажите корректный период, чтобы сравнить аудиторов."}
+          </p>
         )}
         {notice && (
           <p className="wf-sel-notice" role="status">

@@ -9,14 +9,12 @@ import {
   within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { exportCsv } from "../../utils/csv";
 import type { CaseRecord, WorkforceData } from "./contracts";
 import Reports from "./Reports";
 
 vi.mock("./context", () => ({
   useWorkforce: () => ({ data: fixture, asOf: "2026-11-27" }),
 }));
-vi.mock("../../utils/csv", () => ({ exportCsv: vi.fn() }));
 
 const shared: CaseRecord = {
   id: "shared",
@@ -89,7 +87,7 @@ function openReport() {
   );
 }
 
-it("показывает общее дело и объект один раз в итогах и выгружает именно выбранные строки и период", async () => {
+it("раскрывает совместный объект и показывает итоги по каждому сотруднику выбранного подразделения и квартала", async () => {
   openReport();
   fireEvent.change(screen.getByRole("combobox", { name: "Квартал" }), {
     target: { value: "2" },
@@ -124,32 +122,30 @@ it("показывает общее дело и объект один раз в 
   expect(screen.queryByRole("dialog")).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(objectTotal));
 
-  fireEvent.click(screen.getByRole("button", { name: "Выгрузить CSV" }));
-  const [filename, , rows] = vi.mocked(exportCsv).mock.calls[0];
-  expect(filename).toContain("2026-04-01_2026-06-30");
-  const common = [
-    "II квартал 2026 года",
-    "2026-04-01",
-    "2026-06-30",
-    "Управление аудита",
-  ];
-  expect(rows).toEqual([
-    [...common, "Сотрудник", "Айгуль", "Управление аудита", 1, 1, 1, 1],
-    [...common, "Сотрудник", "Бекзат", "Управление аудита", 1, 0, 1, 1],
-    [
-      ...common,
-      expect.stringContaining("без повторов"),
-      "",
-      "Управление аудита",
-      1,
-      1,
-      1,
-      1,
-    ],
+  const first = within(within(table).getByRole("row", { name: /Айгуль/ }));
+  const second = within(within(table).getByRole("row", { name: /Бекзат/ }));
+  expect(first.getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+    "1",
+    "1",
+    "1",
+    "1",
   ]);
+  expect(second.getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+    "1",
+    "0",
+    "1",
+    "1",
+  ]);
+  fireEvent.click(
+    first.getByRole("button", { name: "Из них руководил: 1. Айгуль" }),
+  );
+  const personal = within(screen.getByRole("dialog"));
+  expect(personal.getAllByRole("listitem")).toHaveLength(1);
+  expect(personal.getByRole("link", { name: /ЭВГА-17/ })).toBeTruthy();
+  expect(personal.getByText(/II квартал 2026 года/)).toBeTruthy();
 });
 
-it("отличает ошибку периода от корректного пустого отчёта и блокирует экспорт только при ошибке", () => {
+it("скрывает недействительный срез и показывает нулевые строки за корректный период без завершений", () => {
   openReport();
   fireEvent.change(screen.getByRole("combobox", { name: "Период" }), {
     target: { value: "custom" },
@@ -159,10 +155,6 @@ it("отличает ошибку периода от корректного п�
   });
   expect(screen.getByRole("alert").textContent).toContain("раньше даты начала");
   expect(screen.queryByRole("table")).toBeNull();
-  const download = screen.getByRole("button", {
-    name: "Выгрузить CSV",
-  }) as HTMLButtonElement;
-  expect(download.disabled).toBe(true);
   fireEvent.change(screen.getByLabelText("Дата окончания"), {
     target: { value: "2026-10-01" },
   });
@@ -171,5 +163,7 @@ it("отличает ошибку периода от корректного п�
     "нет завершённых дел",
   );
   expect(within(screen.getByRole("table")).queryByRole("button")).toBeNull();
-  expect(download.disabled).toBe(false);
+  expect(
+    within(screen.getByRole("table")).getAllByRole("rowheader"),
+  ).toHaveLength(3);
 });

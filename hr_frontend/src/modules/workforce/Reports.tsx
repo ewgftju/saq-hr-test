@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ChevronRight, Download } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import {
   Link,
   useLocation,
@@ -7,7 +7,6 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { Modal } from "../../components/ui";
-import { exportCsv } from "../../utils/csv";
 import { useWorkforce } from "./context";
 import { metricLabels, moduleLabels } from "./contracts";
 import type {
@@ -251,42 +250,6 @@ export default function Reports() {
       });
   }
 
-  function download() {
-    if (!report) return;
-    const prefix = [periodLabel, from, to, unit || allUnits];
-    const numbers = (values: Values) =>
-      metrics.map((metric) => values[metric].length);
-    exportCsv(
-      `SAQ-участие-${from}_${to}.csv`,
-      [
-        "Период",
-        "Дата начала",
-        "Дата окончания",
-        "Фильтр подразделения",
-        "Тип строки",
-        "Сотрудник",
-        "Подразделение",
-        ...metrics.map((metric) => metricLabels[metric]),
-      ],
-      [
-        ...report.rows.map(({ auditor, values }) => [
-          ...prefix,
-          "Сотрудник",
-          auditor.name,
-          auditor.unit,
-          ...numbers(values),
-        ]),
-        [
-          ...prefix,
-          "Итого без повторов (объекты в рамках дела)",
-          "",
-          unit || allUnits,
-          ...numbers(report.totals),
-        ],
-      ],
-    );
-  }
-
   const hasFilters =
     mode !== "quarter" ||
     quarter !== currentQuarter ||
@@ -296,7 +259,7 @@ export default function Reports() {
     report && !metrics.some((metric) => report.totals[metric].length);
   return (
     <div className="wf-page wf-report">
-      <header className="wf-heading wf-report-heading">
+      <header className="wf-heading">
         <div>
           <h1>Отчёт об участии</h1>
           <p>
@@ -304,14 +267,6 @@ export default function Reports() {
             профконтроля.
           </p>
         </div>
-        <button
-          type="button"
-          className="wf-btn wf-primary"
-          onClick={download}
-          disabled={!valid}
-        >
-          <Download size={16} aria-hidden="true" /> Выгрузить CSV
-        </button>
       </header>
 
       <section

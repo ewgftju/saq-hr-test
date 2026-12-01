@@ -420,11 +420,14 @@ export default function Registry() {
           <p>Текущие назначения по мероприятиям и поручения на согласование.</p>
         </div>
         <div className="wf-heading-actions">
-          <Link to="/workforce/analytics" className="wf-btn">
+          <Link
+            to="/workforce/analytics?view=experience"
+            className="wf-btn wf-primary"
+          >
             <ChartNoAxesCombined size={16} aria-hidden="true" />
             Кадровая аналитика
           </Link>
-          <Link to="/workforce/selection" className="wf-btn wf-primary">
+          <Link to="/workforce/selection" className="wf-btn">
             <UserRoundSearch size={16} aria-hidden="true" />
             Подобрать аудиторов
           </Link>

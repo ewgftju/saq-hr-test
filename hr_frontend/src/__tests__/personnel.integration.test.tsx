@@ -9,18 +9,12 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../App";
-import { exportCsv } from "../utils/csv";
 import type { CaseRecord, WorkforceData } from "../modules/workforce/contracts";
 
 vi.hoisted(() => {
   vi.stubEnv("VITE_ENABLE_LEARNING", "false");
   vi.stubEnv("VITE_WORKFORCE_SNAPSHOT_PATH", "/api/test/workforce");
 });
-vi.mock("../utils/csv", async (original) => ({
-  ...(await original<typeof import("../utils/csv")>()),
-  exportCsv: vi.fn(),
-}));
-
 const region = "Тестовая область";
 const central = "Центральный аппарат";
 const field = "Инженерное дело";
@@ -35,6 +29,11 @@ const centralAuditor = {
   name: "Центральный Аудитор",
   unit: "Подразделение Ц",
   position: "Аудитор",
+};
+const idle = {
+  ...districtAuditor,
+  id: "r-3",
+  name: "Аудитор Без завершений",
 };
 const shared: CaseRecord = {
   id: "mixed",
@@ -69,8 +68,31 @@ const closed: CaseRecord = {
   status: "closed",
   closedOn: "2026-06-01",
 };
+// This audit ended in Q1 by fact, although its planned end falls in Q2.
+const earlier: CaseRecord = {
+  ...closed,
+  id: "q1",
+  number: "ВГА-04",
+  title: "Аудит зимнего ремонта",
+  start: "2026-02-01",
+  end: "2026-05-10",
+  closedOn: "2026-03-31",
+  duties: [{ auditorId: districtAuditor.id, role: "member" }],
+};
+const otherModule: CaseRecord = {
+  ...closed,
+  id: "sva-closed",
+  number: "СВА-05",
+  title: "Аудит другого модуля того же вида",
+  module: "sva",
+  closedOn: "2026-05-19",
+  duties: [
+    { auditorId: districtAuditor.id, role: "member" },
+    { auditorId: centralAuditor.id, role: "lead" },
+  ],
+};
 const snapshot: WorkforceData = {
-  auditors: [districtAuditor, centralAuditor],
+  auditors: [districtAuditor, centralAuditor, idle],
   personnel: {
     asOf: "2026-06-01",
     profiles: [
@@ -87,9 +109,10 @@ const snapshot: WorkforceData = {
         region: central,
         education: [{ field: "Право" }],
       },
+      { auditorId: idle.id, region, education: [{ field: "Право" }] },
     ],
   },
-  cases: [shared, centralOnly, closed],
+  cases: [shared, centralOnly, closed, earlier, otherModule],
   approvals: [],
 };
 
@@ -111,6 +134,13 @@ function regionSelect() {
   return screen.getByRole<HTMLSelectElement>("combobox", {
     name: "Регион службы",
   });
+}
+
+function backToExperience() {
+  const name = /вернуться к анализу опыта/i;
+  return (
+    screen.queryByRole("link", { name }) ?? screen.getByRole("button", { name })
+  );
 }
 
 beforeEach(() => {
@@ -217,45 +247,248 @@ describe("Сквозные сценарии кадровой аналитики"
     expect(
       screen.queryByRole("row", { name: /Инженерное дело|Право/ }),
     ).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Анализ опыта" }));
+    const matrix = within(
+      await screen.findByRole("table", {
+        name: "Образование и виды мероприятий",
+      }),
+    );
+    expect(
+      matrix.getByRole("button", {
+        name: "Открыть дела: Направление не указано, ЭВГА, Аудит эффективности. Мероприятий: 2",
+      }),
+    ).toBeTruthy();
+    expect(
+      matrix.queryByRole("row", { name: /Инженерное дело|Право/ }),
+    ).toBeNull();
   });
 
-  it("экспортирует выбранное представление и период без ФИО и не разрешает выгрузку ошибочного периода", async () => {
+  it("по образованию отличает два дела от одного аудитора и раскрывает только выбранный вид и модуль", async () => {
     const user = userEvent.setup();
-    const query = new URLSearchParams({
-      view: "cases",
-      mode: "completed",
-      from: "2026-06-01",
+    const params = new URLSearchParams({
+      view: "experience",
+      from: "2026-03-01",
       to: "2026-06-01",
       region,
-      field,
-      module: "evga",
     });
-    await open("/workforce/analytics?" + query);
-    const download = () =>
-      screen.getByRole<HTMLButtonElement>("button", { name: /Скачать CSV/i });
-    await user.click(download());
-    let [, , rows] = vi.mocked(exportCsv).mock.lastCall!;
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toEqual(
-      expect.arrayContaining([closed.number, closed.title, 1, region, field]),
+    await open("/workforce/analytics?" + params);
+    await screen.findByRole("heading", {
+      name: "Образование и виды мероприятий",
+    });
+    expect(
+      screen.queryByRole("button", { name: /CSV|Скачать|Выгрузить/i }),
+    ).toBeNull();
+    const noCases = within(screen.getByRole("row", { name: /^Право / }));
+    expect(noCases.getAllByRole("cell", { name: "0" })).toHaveLength(2);
+    const matrixMetrics = within(
+      screen.getByRole("group", { name: "Что считать в матрице" }),
     );
-    expect(rows.flat()).not.toContain(districtAuditor.name);
-    expect(rows.flat()).not.toContain(centralAuditor.name);
-
-    await user.click(screen.getByRole("button", { name: "По образованию" }));
-    await user.click(download());
-    [, , rows] = vi.mocked(exportCsv).mock.lastCall!;
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toContain(field);
-    expect(rows[0]).not.toContain(closed.number);
-    expect(rows[0]).not.toContain(districtAuditor.name);
-
+    const cell = "Открыть дела: " + field + ", ЭВГА, " + closed.kind;
+    expect(
+      screen.getByRole("button", {
+        name: new RegExp(cell + ".*Мероприятий: 2"),
+      }),
+    ).toBeTruthy();
+    await user.click(matrixMetrics.getByRole("button", { name: "Аудиторы" }));
+    await user.click(
+      screen.getByRole("button", { name: new RegExp(cell + ".*Аудиторов: 1") }),
+    );
+    await screen.findByRole("heading", { name: "Мероприятия и состав групп" });
+    expect(regionSelect().value).toBe(region);
+    expect(
+      screen.getByRole<HTMLSelectElement>("combobox", {
+        name: "Направление образования",
+      }).value,
+    ).toBe(field);
+    expect(
+      screen.getByRole<HTMLSelectElement>("combobox", { name: "Модуль" }).value,
+    ).toBe("evga");
+    expect(
+      screen.getByRole<HTMLSelectElement>("combobox", {
+        name: "Вид мероприятия",
+      }).value,
+    ).toBe(closed.kind);
+    expect(screen.getByText(earlier.title)).toBeTruthy();
+    expect(screen.queryByText(otherModule.title)).toBeNull();
+    expect(screen.queryByText(shared.title)).toBeNull();
+    await user.click(screen.getByText(closed.title));
+    const members = within(
+      screen.getByRole("table", {
+        name: `Участники мероприятия «${closed.title}»`,
+      }),
+    );
+    expect(
+      members.getAllByRole("link", { name: districtAuditor.name }),
+    ).toHaveLength(1);
+    expect(
+      members.queryByRole("link", { name: centralAuditor.name }),
+    ).toBeNull();
+    await user.click(backToExperience());
+    await screen.findByRole("heading", {
+      name: "Образование и виды мероприятий",
+    });
+    expect(
+      within(screen.getByRole("group", { name: "Что считать в матрице" }))
+        .getByRole("button", { name: "Аудиторы" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    // The filters added by the drill should not replace the user's original selection.
+    expect(regionSelect().value).toBe(region);
+    expect(
+      screen.getByRole<HTMLSelectElement>("combobox", {
+        name: "Направление образования",
+      }).value,
+    ).toBe("");
+    expect(
+      screen.getByRole<HTMLSelectElement>("combobox", { name: "Модуль" }).value,
+    ).toBe("");
+    expect(
+      screen.getByLabelText<HTMLInputElement>("С", { exact: true }).value,
+    ).toBe("2026-03-01");
+    expect(
+      screen.getByLabelText<HTMLInputElement>("По", { exact: true }).value,
+    ).toBe("2026-06-01");
     fireEvent.change(screen.getByLabelText("По", { exact: true }), {
-      target: { value: "2026-05-31" },
+      target: { value: "2026-02-28" },
     });
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(download().disabled).toBe(true);
-    await user.click(download());
-    expect(exportCsv).toHaveBeenCalledTimes(2);
+    expect(
+      screen.queryByRole("heading", { name: "Образование и виды мероприятий" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /CSV|Скачать|Выгрузить/i }),
+    ).toBeNull();
+  });
+  it("показывает опыт каждого сотрудника, нули и дела, в которых он действительно руководил", async () => {
+    const user = userEvent.setup();
+    await open(
+      "/workforce/analytics?" +
+        new URLSearchParams({ view: "experience", region }),
+    );
+    await user.click(
+      await screen.findByRole("button", {
+        name: "По сотрудникам",
+      }),
+    );
+    await screen.findByRole("heading", { name: "Опыт по сотрудникам" });
+    const group = screen.getByRole("combobox", { name: "Опыт за период" });
+    await user.selectOptions(group, "none");
+    expect(screen.getByRole("link", { name: idle.name })).toBeTruthy();
+    expect(
+      screen.queryByRole("link", { name: districtAuditor.name }),
+    ).toBeNull();
+    await user.selectOptions(group, "all");
+    const search = screen.getByRole<HTMLInputElement>("searchbox", {
+      name: "Поиск по ФИО",
+    });
+    await user.type(search, "Облас");
+    expect(screen.queryByRole("link", { name: idle.name })).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: centralAuditor.name }),
+    ).toBeNull();
+    const row = within(
+      screen.getByRole("row", { name: new RegExp(districtAuditor.name) }),
+    );
+    expect(
+      row.getByRole("button", {
+        name: `Завершённые мероприятия: ${districtAuditor.name}, 3`,
+      }),
+    ).toBeTruthy();
+    expect(
+      row.getByRole("button", {
+        name: `Виды мероприятий: ${districtAuditor.name}, 2`,
+      }),
+    ).toBeTruthy();
+    expect(
+      row.getByRole("button", {
+        name: `Последнее завершение: ${districtAuditor.name}, 01.06.2026`,
+      }),
+    ).toBeTruthy();
+    await user.click(
+      row.getByRole("button", {
+        name: `Мероприятия под руководством сотрудника: ${districtAuditor.name}, 1`,
+      }),
+    );
+    const evidence = within(
+      screen.getByRole("region", {
+        name: `Мероприятия под руководством сотрудника: ${districtAuditor.name}`,
+      }),
+    );
+    expect(evidence.getAllByRole("link")).toHaveLength(1);
+    expect(
+      evidence.getByText(/Руководитель группы; Ответственный за объект/),
+    ).toBeTruthy();
+    await user.click(
+      evidence.getByRole("link", { name: new RegExp(closed.title) }),
+    );
+    await screen.findByRole("heading", { name: closed.title, level: 1 });
+    await user.click(
+      within(screen.getByRole("main")).getByRole("link", {
+        name: "Кадровая аналитика",
+      }),
+    );
+    await screen.findByRole("heading", { name: "Опыт по сотрудникам" });
+    expect(regionSelect().value).toBe(region);
+    expect(
+      screen.getByRole<HTMLInputElement>("searchbox", { name: "Поиск по ФИО" })
+        .value,
+    ).toBe("Облас");
+    expect(
+      screen.getByRole("region", {
+        name: `Мероприятия под руководством сотрудника: ${districtAuditor.name}`,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("раскрывает неполный квартал по фактической дате завершения и возвращает исходный период", async () => {
+    const user = userEvent.setup();
+    const query = new URLSearchParams({
+      view: "experience",
+      from: "2026-03-01",
+      to: "2026-06-01",
+      region,
+    });
+    await open("/workforce/analytics?" + query);
+    await user.click(
+      await screen.findByRole("button", { name: "По кварталам" }),
+    );
+    await screen.findByRole("heading", {
+      name: "Завершённые мероприятия по кварталам",
+    });
+    const initial = window.location.pathname + window.location.search;
+    await user.click(
+      screen.getByRole("button", {
+        name: "Показать дела: I квартал 2026",
+      }),
+    );
+    await screen.findByRole("heading", { name: "Мероприятия и состав групп" });
+    expect(
+      screen.getByLabelText<HTMLInputElement>("С", { exact: true }).value,
+    ).toBe("2026-03-01");
+    expect(
+      screen.getByLabelText<HTMLInputElement>("По", { exact: true }).value,
+    ).toBe("2026-03-31");
+    expect(regionSelect().value).toBe(region);
+    expect(screen.queryByText(closed.title)).toBeNull();
+    expect(screen.queryByText(otherModule.title)).toBeNull();
+    await user.click(screen.getByText(earlier.title));
+    await user.click(
+      screen.getByRole("link", { name: `Карточка дела ${earlier.number}` }),
+    );
+    await screen.findByRole("heading", { name: earlier.title, level: 1 });
+    await user.click(
+      within(screen.getByRole("main")).getByRole("link", {
+        name: "Кадровая аналитика",
+      }),
+    );
+    await screen.findByRole("heading", { name: "Мероприятия и состав групп" });
+    await user.click(backToExperience());
+    await screen.findByRole("heading", {
+      name: "Завершённые мероприятия по кварталам",
+    });
+    expect(window.location.pathname + window.location.search).toBe(initial);
+    expect(
+      screen.getByLabelText<HTMLInputElement>("По", { exact: true }).value,
+    ).toBe("2026-06-01");
   });
 });

@@ -1,15 +1,15 @@
 import { useMemo } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   BriefcaseBusiness,
   CalendarCheck,
   ChartColumn,
   ClipboardList,
   Database,
-  Download,
   GraduationCap,
   Layers,
   MapPin,
+  PanelsTopLeft,
   RotateCcw,
   Users,
   UsersRound,
@@ -19,7 +19,7 @@ import { moduleLabels, type ModuleId } from "./contracts";
 import { formatDay, validRange } from "./domain";
 import { analyzePersonnel, type PersonnelFilters } from "./personnelAnalytics";
 import PersonnelBreakdown from "./PersonnelBreakdown";
-import { exportPersonnel, type PersonnelView } from "./personnelExport";
+import ExperienceWorkspace from "./ExperienceWorkspace";
 import "./personnelPage.css";
 
 const views = [
@@ -29,6 +29,16 @@ const views = [
 ] as const;
 const modules = Object.entries(moduleLabels) as [ModuleId, string][];
 type QueryUpdate = Record<string, string | null>;
+const clearExperienceControls: QueryUpdate = {
+  expQ: null,
+  expFocus: null,
+  expPerson: null,
+  expDetail: null,
+  expStaff: null,
+  expType: null,
+  expMetric: null,
+  chartYear: null,
+};
 
 function selectOptions(values: string[], selected?: string) {
   const options = values.map((value) => (
@@ -50,10 +60,22 @@ function selectOptions(values: string[], selected?: string) {
 export default function PersonnelAnalyticsPage() {
   const { data, asOf, demo } = useWorkforce();
   const [params, setParams] = useSearchParams();
-  const { pathname, search } = useLocation();
-  const view: PersonnelView =
+  const { pathname, search, state } = useLocation();
+  const experience = params.get("view") === "experience";
+  const view =
     views.find((v) => v.key === params.get("view"))?.key ?? "regions";
-  const mode = params.get("mode") === "completed" ? "completed" : "current";
+  const mode =
+    experience || params.get("mode") === "completed" ? "completed" : "current";
+  const returnTo = pathname + search;
+  const experienceFrom =
+    !experience &&
+    view === "cases" &&
+    typeof state?.experienceFrom === "string" &&
+    state.experienceFrom.startsWith("/workforce/analytics?") &&
+    new URLSearchParams(state.experienceFrom.split("?")[1]).get("view") ===
+      "experience"
+      ? state.experienceFrom
+      : null;
   const region = params.get("region") || undefined;
   const field = params.get("field") || undefined;
   const module = modules.find(([key]) => key === params.get("module"))?.[0];
@@ -89,7 +111,11 @@ export default function PersonnelAnalyticsPage() {
             formatDay(asOf) +
             "."
           : "";
-  function change(update: QueryUpdate, replace = true) {
+  function change(
+    update: QueryUpdate,
+    replace = true,
+    navState?: { experienceFrom: string },
+  ) {
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -99,12 +125,37 @@ export default function PersonnelAnalyticsPage() {
         }
         return next;
       },
-      { replace, preventScrollReset: true },
+      { replace, preventScrollReset: true, state: navState },
     );
   }
   const hasFilters = Boolean(
-    region || field || module || kind || mode === "completed",
+    region ||
+      field ||
+      module ||
+      kind ||
+      params.has("from") ||
+      params.has("to") ||
+      (experience &&
+        ["expQ", "expFocus", "expStaff", "expType", "chartYear"].some((key) =>
+          params.has(key),
+        )) ||
+      (!experience && mode === "completed"),
   );
+  function drillToCases(selection: QueryUpdate) {
+    change(
+      {
+        ...clearExperienceControls,
+        lens: null,
+        view: "cases",
+        mode: "completed",
+        ...selection,
+      },
+      false,
+      {
+        experienceFrom: returnTo,
+      },
+    );
+  }
   const indicators = [
     {
       label: "Сотрудников в выборке",
@@ -122,7 +173,7 @@ export default function PersonnelAnalyticsPage() {
       tone: "indigo",
     },
     {
-      label: "Мероприятия",
+      label: mode === "completed" ? "Завершённые мероприятия" : "Мероприятия",
       count: result.total.cases,
       detail: "С участниками из выборки",
       Icon: BriefcaseBusiness,
@@ -136,7 +187,6 @@ export default function PersonnelAnalyticsPage() {
       tone: "amber",
     },
   ];
-  const hasRows = result[view].length > 0;
   return (
     <div className="wf-personnel-page">
       <header className="wf-heading">
@@ -144,57 +194,77 @@ export default function PersonnelAnalyticsPage() {
           <p className="wf-eyebrow">Кадровое производство</p>
           <h1>Кадровая аналитика</h1>
           <p>
-            Участие аудиторов КВГА в мероприятиях по региону службы и
-            направлению образования.
+            Участие аудиторов КВГА, состав групп и подтверждённый опыт по
+            завершённым делам.
           </p>
         </div>
-        <button
-          className="wf-btn"
-          type="button"
-          disabled={Boolean(periodError) || !hasRows}
-          onClick={() =>
-            exportPersonnel(
-              view,
-              result,
-              filters,
-              asOf,
-              data.personnel?.asOf,
-              demo,
-            )
-          }
-        >
-          <Download size={16} aria-hidden="true" /> Скачать CSV
-        </button>
       </header>
+      <div
+        className="wf-pa-sections"
+        role="group"
+        aria-label="Разделы кадровой аналитики"
+      >
+        <button
+          type="button"
+          aria-pressed={!experience}
+          onClick={() => {
+            if (experience) change({ view: null, mode: "completed" }, false);
+          }}
+        >
+          <PanelsTopLeft size={17} aria-hidden="true" /> Сводка участия
+        </button>
+        <button
+          type="button"
+          aria-pressed={experience}
+          onClick={() => {
+            if (!experience)
+              change({ view: "experience", mode: "completed" }, false);
+          }}
+        >
+          <ChartColumn size={17} aria-hidden="true" /> Анализ опыта
+        </button>
+      </div>
       <section
         className="wf-panel wf-pa-criteria"
         aria-label="Параметры кадровой аналитики"
       >
         <div className="wf-pa-filter-head">
-          <div className="wf-pa-modes" role="group" aria-label="Период участия">
-            <button
-              type="button"
-              aria-pressed={mode === "current"}
-              onClick={() => change({ mode: null, from: null, to: null })}
+          {experience ? (
+            <strong className="wf-pa-experience-period">
+              <CalendarCheck size={16} aria-hidden="true" /> Период завершения
+              мероприятий
+            </strong>
+          ) : (
+            <div
+              className="wf-pa-modes"
+              role="group"
+              aria-label="Период участия"
             >
-              <BriefcaseBusiness size={15} aria-hidden="true" /> Текущие
-              назначения
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === "completed"}
-              onClick={() => change({ mode: "completed" })}
-            >
-              <CalendarCheck size={15} aria-hidden="true" /> Завершённые за
-              период
-            </button>
-          </div>
+              <button
+                type="button"
+                aria-pressed={mode === "current"}
+                onClick={() => change({ mode: null, from: null, to: null })}
+              >
+                <BriefcaseBusiness size={15} aria-hidden="true" /> Текущие
+                назначения
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "completed"}
+                onClick={() => change({ mode: "completed" })}
+              >
+                <CalendarCheck size={15} aria-hidden="true" /> Завершённые за
+                период
+              </button>
+            </div>
+          )}
           {hasFilters && (
             <button
               type="button"
               className="wf-link wf-pa-reset"
               onClick={() =>
                 change({
+                  ...clearExperienceControls,
                   region: null,
                   field: null,
                   module: null,
@@ -234,8 +304,14 @@ export default function PersonnelAnalyticsPage() {
               />
             </label>
             <span>
-              По фактической дате завершения дела. Регион и образование — на
-              дату кадрового среза.
+              {periodError
+                ? "По фактической дате завершения дела."
+                : "Завершение дел: " +
+                  formatDay(from) +
+                  " – " +
+                  formatDay(to) +
+                  "."}{" "}
+              Регион и образование — на дату кадрового среза.
             </span>
           </div>
         )}
@@ -332,35 +408,54 @@ export default function PersonnelAnalyticsPage() {
               </div>
             ))}
           </section>
-          <div
-            className="wf-pa-views"
-            role="group"
-            aria-label="Представление аналитики"
-          >
-            {views.map(({ key, label, Icon }) => (
-              <button
-                type="button"
-                key={key}
-                aria-pressed={key === view}
-                onClick={() =>
-                  change({ view: key === "regions" ? null : key }, false)
-                }
+          {experience ? (
+            <ExperienceWorkspace
+              result={result}
+              data={data}
+              filters={filters}
+              returnTo={returnTo}
+              onDrill={drillToCases}
+            />
+          ) : (
+            <>
+              {experienceFrom && (
+                <Link className="wf-link wf-pa-return" to={experienceFrom}>
+                  Вернуться к анализу опыта
+                </Link>
+              )}
+              <div
+                className="wf-pa-views"
+                role="group"
+                aria-label="Представление аналитики"
               >
-                <Icon size={16} aria-hidden="true" />
-                {label}
-              </button>
-            ))}
-          </div>
-          <PersonnelBreakdown
-            result={result}
-            view={view}
-            mode={mode}
-            returnTo={pathname + search}
-            onRegion={(value) =>
-              change({ region: value, view: "cases" }, false)
-            }
-            onField={(value) => change({ field: value, view: "cases" }, false)}
-          />
+                {views.map(({ key, label, Icon }) => (
+                  <button
+                    type="button"
+                    key={key}
+                    aria-pressed={key === view}
+                    onClick={() =>
+                      change({ view: key === "regions" ? null : key }, false)
+                    }
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <PersonnelBreakdown
+                result={result}
+                view={view}
+                mode={mode}
+                returnTo={returnTo}
+                onRegion={(value) =>
+                  change({ region: value, view: "cases" }, false)
+                }
+                onField={(value) =>
+                  change({ field: value, view: "cases" }, false)
+                }
+              />
+            </>
+          )}
         </>
       )}
       <details className="wf-pa-method">

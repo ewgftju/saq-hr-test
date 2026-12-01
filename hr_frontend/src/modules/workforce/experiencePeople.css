@@ -1,0 +1,224 @@
+.wf-exp-people {
+  container: employee-experience / inline-size;
+}
+.wf-exp-people-tools {
+  padding-top: 0;
+}
+.wf-exp-people-tools input {
+  min-width: 0;
+}
+.wf-exp-people-tools label {
+  flex: 0 1 235px;
+}
+.wf-exp-people-count {
+  align-self: end;
+  margin-left: auto;
+  padding-block: 9px;
+  color: var(--wf-muted);
+  font-size: 13px;
+}
+.wf-exp-people-count strong {
+  font-weight: 600;
+  color: var(--wf-text);
+}
+.wf-exp-people-table {
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.wf-exp-people-table :is(th, td) {
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+.wf-exp-people-table thead th {
+  font-size: 13px;
+  border-top: 1px solid var(--wf-line-light);
+}
+.wf-exp-people-table thead th:nth-child(1) {
+  width: 23%;
+}
+.wf-exp-people-table thead th:nth-child(2) {
+  width: 22%;
+}
+.wf-exp-people-table thead th:last-child {
+  width: 15%;
+}
+.wf-exp-people-table thead th:nth-child(n + 3),
+.wf-exp-people-figure {
+  text-align: right;
+}
+.wf-exp-people-row th {
+  background: var(--wf-surface);
+}
+.wf-exp-people-row:hover th {
+  background: var(--wf-subtle-surface);
+}
+.wf-exp-people-fields {
+  color: var(--wf-text);
+}
+.wf-exp-people-row a,
+.wf-exp-people-cases a {
+  text-underline-offset: 3px;
+  text-decoration: underline;
+  text-decoration-color: var(--wf-line);
+}
+.wf-exp-people-row a:hover,
+.wf-exp-people-cases a:hover {
+  text-decoration-color: currentColor;
+}
+.wf-exp-people-meta {
+  display: block;
+  margin-top: 2px;
+  color: var(--wf-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.wf-exp-people-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  min-height: 32px;
+  white-space: nowrap;
+  font-size: inherit;
+  font-variant-numeric: inherit;
+}
+.wf-exp-people-open svg {
+  flex: 0 0 auto;
+  color: var(--wf-muted);
+}
+.wf-exp-people-open[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.wf-exp-people-zero {
+  color: var(--wf-muted);
+}
+.wf-exp-people-mobile {
+  display: none;
+}
+.wf-exp-people-table .wf-exp-people-open-row > td {
+  padding: 0;
+}
+.wf-exp-people-detail {
+  padding: 13px 18px;
+  border-inline-start: 3px solid var(--wf-blue);
+  background: var(--wf-subtle-surface);
+  min-width: 0;
+}
+.wf-exp-people-detail h3 {
+  margin-bottom: 5px;
+}
+.wf-exp-people-kind {
+  margin-top: 9px;
+}
+.wf-exp-people-kind h4 {
+  font-size: 13px;
+}
+.wf-exp-people-kind h4 span {
+  font-weight: 400;
+}
+.wf-exp-people-cases {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wf-exp-people-cases li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 3px 16px;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.wf-exp-people-cases li + li {
+  border-top: 1px solid var(--wf-line-light);
+}
+.wf-exp-people-note {
+  padding: 12px 18px;
+  border-top: 1px solid var(--wf-line-light);
+  color: var(--wf-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+@container employee-experience (max-width: 900px) {
+  .wf-exp-people-table :is(th, td) {
+    padding-inline: 8px;
+  }
+  .wf-exp-people-count {
+    margin-left: 0;
+  }
+}
+@container employee-experience (max-width: 700px) {
+  .wf-exp-people-table,
+  .wf-exp-people-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .wf-exp-people-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .wf-exp-people-table .wf-exp-people-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px 10px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--wf-line-light);
+  }
+  .wf-exp-people-table .wf-exp-people-row > :is(td, th) {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    background: transparent;
+  }
+  .wf-exp-people-row th,
+  .wf-exp-people-fields {
+    grid-column: 1 / -1;
+  }
+  .wf-exp-people-mobile {
+    display: block;
+    color: var(--wf-muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .wf-exp-people-fields {
+    margin: 3px 0;
+  }
+  .wf-exp-people-zero {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+  .wf-exp-people-open-row,
+  .wf-exp-people-table .wf-exp-people-open-row > td {
+    display: block;
+  }
+  .wf-exp-people-detail {
+    padding: 12px;
+  }
+  .wf-exp-people-tools {
+    padding-inline: 14px;
+  }
+  .wf-exp-people-tools label {
+    flex: 1 1 210px;
+  }
+}
+@container employee-experience (max-width: 460px) {
+  .wf-exp-people-table .wf-exp-people-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wf-exp-people-cases li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wf-exp-people-tools {
+    gap: 8px;
+  }
+  .wf-exp-people-count {
+    padding: 2px 0;
+  }
+}

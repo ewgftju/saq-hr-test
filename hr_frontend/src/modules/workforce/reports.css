@@ -2,9 +2,6 @@
   min-width: 0;
 }
 
-.wf-report-heading > button {
-  flex-shrink: 0;
-}
 .wf-report-filters .wf-report-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -256,13 +253,6 @@ button.wf-report-stat:focus-visible {
   }
 }
 @media (max-width: 540px) {
-  .wf-report-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-  .wf-report-heading > button {
-    align-self: flex-start;
-  }
   .wf-report-toolbar > .wf-report-unit {
     flex-basis: 100%;
   }
